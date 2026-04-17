@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sri07 | Ethical Hacker & Bug Bounty Hunter</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #00ff41;
+    --green-dim: #00cc33;
+    --green-dark: #003311;
+    --cyan: #00e5ff;
+    --red: #ff003c;
+    --yellow: #ffea00;
+    --bg: #020c06;
+    --bg2: #040f08;
+    --panel: rgba(0, 255, 65, 0.04);
+    --border: rgba(0, 255, 65, 0.25);
+    --border-bright: rgba(0, 255, 65, 0.7);
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-display: 'Orbitron', monospace;
+    --font-body: 'Rajdhani', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: var(--font-body);
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* ─── SCANLINE OVERLAY ─────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.07) 2px,
+      rgba(0,0,0,0.07) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ─── MATRIX CANVAS ───────────────────────────────── */
+  #matrix-bg {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    opacity: 0.13;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ─── WRAPPER ─────────────────────────────────────── */
+  .wrapper { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* ─── NAV ──────────────────────────────────────────── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 1000;
+    background: rgba(2,12,6,0.9);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .nav-logo {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 900;
+    color: var(--green);
+    letter-spacing: 3px;
+    text-decoration: none;
+  }
+  .nav-logo span { color: var(--red); }
+
+  .nav-links { display: flex; gap: 28px; }
+  .nav-links a {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: rgba(0,255,65,0.6);
+    text-decoration: none;
+    letter-spacing: 2px;
+    transition: color 0.2s, text-shadow 0.2s;
+  }
+  .nav-links a:hover { color: var(--green); text-shadow: 0 0 10px var(--green); }
+
+  .nav-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--green-dim);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.4s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ─── HERO ──────────────────────────────────────────── */
+  #hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding-top: 80px;
+    position: relative;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: center;
+    width: 100%;
+  }
+
+  .hero-left {}
+  .hero-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--red);
+    border: 1px solid var(--red);
+    padding: 4px 12px;
+    letter-spacing: 3px;
+    margin-bottom: 20px;
+    animation: flicker 4s infinite;
+  }
+
+  @keyframes flicker {
+    0%,19%,21%,23%,25%,54%,56%,100%{opacity:1}
+    20%,24%,55%{opacity:0.4}
+  }
+
+  .hero-name {
+    font-family: var(--font-display);
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  .glitch {
+    position: relative;
+    display: inline-block;
+    color: var(--green);
+  }
+  .glitch::before, .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+  .glitch::before {
+    color: var(--cyan);
+    animation: glitch1 3s infinite;
+    clip-path: polygon(0 0,100% 0,100% 35%,0 35%);
+  }
+  .glitch::after {
+    color: var(--red);
+    animation: glitch2 3s infinite;
+    clip-path: polygon(0 65%,100% 65%,100% 100%,0 100%);
+  }
+  @keyframes glitch1 {
+    0%,90%,100%{transform:translate(0)}
+    92%{transform:translate(-3px,0)}
+    94%{transform:translate(3px,0)}
+    96%{transform:translate(-2px,0)}
+  }
+  @keyframes glitch2 {
+    0%,90%,100%{transform:translate(0)}
+    91%{transform:translate(3px,0)}
+    93%{transform:translate(-3px,0)}
+    95%{transform:translate(2px,0)}
+  }
+
+  .hero-subtitle {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--cyan);
+    margin-bottom: 20px;
+    letter-spacing: 2px;
+  }
+  .hero-subtitle span { color: var(--green); }
+
+  .hero-bio {
+    font-family: var(--font-body);
+    font-size: 1.05rem;
+    color: rgba(0,255,65,0.65);
+    line-height: 1.7;
+    font-weight: 300;
+    margin-bottom: 32px;
+    max-width: 480px;
+  }
+
+  .hero-btns { display: flex; gap: 16px; flex-wrap: wrap; }
+
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 2px;
+    padding: 12px 28px;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: var(--green);
+    color: var(--bg);
+    font-weight: bold;
+    clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  }
+  .btn-primary:hover { background: var(--cyan); box-shadow: 0 0 25px var(--cyan); transform: translateY(-2px); }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--green);
+    border: 1px solid var(--border-bright);
+    clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  }
+  .btn-outline:hover { background: var(--panel); box-shadow: 0 0 20px var(--border); transform: translateY(-2px); }
+
+  /* ─── PROFILE CARD ──────────────────────────────────── */
+  .profile-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    position: relative;
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    clip-path: polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);
+  }
+  .profile-card::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    background: linear-gradient(135deg, var(--green), transparent, var(--cyan), transparent);
+    z-index: -1;
+    clip-path: polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);
+    animation: border-spin 4s linear infinite;
+  }
+  @keyframes border-spin { 0%{filter:hue-rotate(0deg)} 100%{filter:hue-rotate(360deg)} }
+
+  .profile-pic-wrap {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    cursor: pointer;
+  }
+  .profile-pic-ring {
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: var(--green);
+    border-right-color: var(--cyan);
+    animation: spin 2s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .profile-pic-ring2 {
+    position: absolute;
+    inset: -14px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    border-bottom-color: rgba(0,255,65,0.3);
+    border-left-color: var(--red);
+    animation: spin 3s linear infinite reverse;
+  }
+
+  .profile-pic {
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #031a09, #061f0e);
+    border: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+  .profile-pic svg { width: 38px; height: 38px; opacity: 0.4; }
+  .profile-pic-hint {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: rgba(0,255,65,0.4);
+    text-align: center;
+    letter-spacing: 1px;
+    line-height: 1.4;
+  }
+  .profile-pic-upload {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    border-radius: 50%;
+  }
+  .profile-pic:hover { border-color: var(--green); }
+  .profile-pic:hover .profile-pic-hint { color: var(--green); }
+
+  .profile-name {
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--green);
+    text-align: center;
+  }
+
+  .profile-handle {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--cyan);
+    letter-spacing: 2px;
+  }
+
+  .thm-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,229,255,0.06);
+    border: 1px solid rgba(0,229,255,0.25);
+    padding: 10px 18px;
+    border-radius: 4px;
+    text-decoration: none;
+    transition: all 0.25s;
+    width: 100%;
+    justify-content: center;
+  }
+  .thm-badge:hover { background: rgba(0,229,255,0.12); border-color: var(--cyan); box-shadow: 0 0 20px rgba(0,229,255,0.2); }
+  .thm-logo {
+    width: 28px;
+    height: 28px;
+    background: #212c42;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .thm-info { text-align: left; }
+  .thm-label { font-family: var(--font-mono); font-size: 0.65rem; color: rgba(0,229,255,0.5); letter-spacing: 2px; display: block; }
+  .thm-user { font-family: var(--font-display); font-size: 0.9rem; color: var(--cyan); font-weight: 700; letter-spacing: 2px; }
+
+  .profile-stats {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 10px;
+    width: 100%;
+  }
+  .stat-box {
+    background: rgba(0,255,65,0.04);
+    border: 1px solid var(--border);
+    padding: 10px 6px;
+    text-align: center;
+  }
+  .stat-val { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--green); display: block; }
+  .stat-lbl { font-family: var(--font-mono); font-size: 0.58rem; color: rgba(0,255,65,0.45); letter-spacing: 1px; display: block; margin-top: 2px; }
+
+  /* ─── SECTION COMMON ───────────────────────────────── */
+  section { padding: 90px 0; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 50px;
+  }
+  .section-num {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--red);
+    letter-spacing: 2px;
+  }
+  .section-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--green);
+  }
+  .section-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, var(--border-bright), transparent);
+  }
+
+  /* ─── ABOUT ─────────────────────────────────────────── */
+  .terminal-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .terminal-bar {
+    background: rgba(0,255,65,0.07);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .t-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .t-dot.red{background:#ff5f57}.t-dot.yellow{background:#ffbd2e}.t-dot.green{background:#28c840}
+  .t-title { font-family: var(--font-mono); font-size: 0.7rem; color: rgba(0,255,65,0.4); margin-left: 8px; letter-spacing: 2px; }
+  .terminal-body { padding: 24px 28px; font-family: var(--font-mono); font-size: 0.85rem; line-height: 2; }
+  .t-prompt { color: var(--cyan); }
+  .t-cmd { color: var(--green); }
+  .t-output { color: rgba(0,255,65,0.65); padding-left: 16px; display: block; }
+  .t-key { color: var(--cyan); }
+  .t-val { color: rgba(255,255,255,0.75); }
+
+  /* ─── SKILLS ─────────────────────────────────────────── */
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 20px;
+  }
+
+  .skill-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 28px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, transform 0.3s;
+    clip-path: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  }
+  .skill-card:hover { border-color: var(--border-bright); transform: translateY(-4px); box-shadow: 0 0 30px rgba(0,255,65,0.1); }
+  .skill-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 2px;
+    background: linear-gradient(to right, transparent, var(--green), transparent);
+    transition: left 0.5s;
+  }
+  .skill-card:hover::after { left: 100%; }
+
+  .skill-icon { font-size: 2rem; margin-bottom: 14px; display: block; }
+  .skill-cat { font-family: var(--font-display); font-size: 0.75rem; letter-spacing: 3px; color: var(--cyan); margin-bottom: 10px; }
+  .skill-name { font-family: var(--font-body); font-size: 1.2rem; font-weight: 700; color: var(--green); margin-bottom: 14px; }
+
+  .skill-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 3px 10px;
+    border: 1px solid rgba(0,255,65,0.2);
+    color: rgba(0,255,65,0.7);
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .tag:hover { border-color: var(--green); color: var(--green); background: rgba(0,255,65,0.08); }
+
+  .skill-bar-wrap { margin-top: 14px; }
+  .skill-bar-label { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.65rem; color: rgba(0,255,65,0.45); margin-bottom: 4px; }
+  .skill-bar { height: 3px; background: rgba(0,255,65,0.1); border-radius: 0; overflow: hidden; margin-bottom: 8px; }
+  .skill-bar-fill { height: 100%; background: linear-gradient(to right, var(--green), var(--cyan)); border-radius: 0; animation: bar-load 1.5s ease forwards; transform-origin: left; }
+  @keyframes bar-load { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+
+  /* ─── PROJECTS ─────────────────────────────────────── */
+  .projects-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 24px; }
+
+  .project-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.3s;
+    clip-path: polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);
+    user-select: none;
+  }
+  .project-card:hover { border-color: var(--border-bright); }
+
+  .project-card .corner-accent {
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--green);
+    border-style: solid;
+  }
+  .corner-accent.tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+  .corner-accent.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+  .project-type { font-family: var(--font-mono); font-size: 0.65rem; color: var(--red); letter-spacing: 3px; margin-bottom: 10px; }
+  .project-name { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--green); margin-bottom: 10px; letter-spacing: 2px; }
+  .project-desc { font-family: var(--font-body); font-size: 0.95rem; color: rgba(0,255,65,0.55); line-height: 1.6; margin-bottom: 16px; font-weight: 300; }
+  .project-tech { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .project-footer { display: flex; align-items: center; justify-content: space-between; }
+  .project-diff { font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 2px; }
+  .diff-easy { color: #00ff41; } .diff-med { color: #ffea00; } .diff-hard { color: #ff003c; }
+  .ctf-badge {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    color: rgba(0,255,65,0.6);
+    transition: all 0.2s;
+  }
+  .project-card:hover .ctf-badge { border-color: var(--green); color: var(--green); }
+
+  /* BOOM EXPLOSION */
+  .boom-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 20;
+    opacity: 0;
+  }
+  .boom-text {
+    font-family: var(--font-display);
+    font-size: 4rem;
+    font-weight: 900;
+    color: var(--yellow);
+    text-shadow: 0 0 40px var(--yellow), 0 0 80px var(--red), 0 0 10px #fff;
+    transform: scale(0) rotate(-10deg);
+    transition: none;
+    letter-spacing: 4px;
+  }
+  .boom-particles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .boom-particle {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    top: 50%; left: 50%;
+  }
+
+  .project-card.booming { animation: shake 0.4s ease; }
+  @keyframes shake {
+    0%{transform:translate(0,0)}
+    15%{transform:translate(-6px,4px)}
+    30%{transform:translate(6px,-4px)}
+    45%{transform:translate(-4px,6px)}
+    60%{transform:translate(4px,-2px)}
+    75%{transform:translate(-2px,2px)}
+    100%{transform:translate(0,0)}
+  }
+
+  /* ─── CERTIFICATIONS ────────────────────────────────── */
+  .cert-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+
+  .cert-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 22px 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    transition: all 0.3s;
+  }
+  .cert-card:hover { border-color: var(--border-bright); transform: translateY(-3px); box-shadow: 0 0 25px rgba(0,255,65,0.08); }
+  .cert-icon { font-size: 1.8rem; flex-shrink: 0; }
+  .cert-name { font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 2px; color: var(--green); font-weight: 700; }
+  .cert-issuer { font-family: var(--font-mono); font-size: 0.65rem; color: rgba(0,255,65,0.4); letter-spacing: 1px; margin-top: 4px; }
+  .cert-status { font-family: var(--font-mono); font-size: 0.6rem; color: var(--cyan); letter-spacing: 2px; margin-top: 6px; }
+
+  /* ─── CONTACT ─────────────────────────────────────────── */
+  .contact-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    align-items: start;
+  }
+  .contact-text h3 {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: var(--green);
+    margin-bottom: 14px;
+  }
+  .contact-text p { font-family: var(--font-body); color: rgba(0,255,65,0.6); line-height: 1.7; font-size: 1rem; font-weight: 300; }
+  .contact-links { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .contact-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: rgba(0,255,65,0.65);
+    text-decoration: none;
+    transition: color 0.2s;
+    letter-spacing: 1px;
+  }
+  .contact-link:hover { color: var(--green); }
+  .contact-link-icon { color: var(--cyan); font-size: 1rem; }
+
+  .contact-form { display: flex; flex-direction: column; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-family: var(--font-mono); font-size: 0.65rem; color: rgba(0,255,65,0.45); letter-spacing: 2px; }
+  .form-input {
+    background: rgba(0,255,65,0.04);
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--green);
+    outline: none;
+    transition: border-color 0.2s;
+    resize: none;
+  }
+  .form-input:focus { border-color: var(--border-bright); box-shadow: 0 0 15px rgba(0,255,65,0.1); }
+  .form-input::placeholder { color: rgba(0,255,65,0.2); }
+
+  /* ─── FOOTER ─────────────────────────────────────────── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 28px 0;
+    text-align: center;
+  }
+  footer p { font-family: var(--font-mono); font-size: 0.7rem; color: rgba(0,255,65,0.3); letter-spacing: 2px; }
+  footer span { color: var(--red); }
+
+  /* ─── RESPONSIVE ─────────────────────────────────────── */
+  @media(max-width:900px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .hero-left { order: 2; }
+    .profile-card { order: 1; }
+    .skills-grid, .cert-grid { grid-template-columns: repeat(2,1fr); }
+    .projects-grid { grid-template-columns: 1fr; }
+    .contact-wrap { grid-template-columns: 1fr; }
+  }
+  @media(max-width:600px) {
+    .skills-grid, .cert-grid { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+
+  /* ─── SCROLLBAR ──────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--green-dark); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--green-dim); }
+
+  /* ─── SELECTION ──────────────────────────────────────── */
+  ::selection { background: rgba(0,255,65,0.3); color: #fff; }
+</style>
+</head>
+<body>
+
+<canvas id="matrix-bg"></canvas>
+
+<!-- ─── NAV ─────────────────────────────────────────── -->
+<nav>
+  <a href="#hero" class="nav-logo">SRI<span>07</span>.sh</a>
+  <div class="nav-links">
+    <a href="#about">./about</a>
+    <a href="#skills">./skills</a>
+    <a href="#projects">./projects</a>
+    <a href="#certs">./certs</a>
+    <a href="#contact">./contact</a>
+  </div>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    ONLINE · HUNTING
+  </div>
+</nav>
+
+<!-- ─── HERO ─────────────────────────────────────────── -->
+<section id="hero">
+  <div class="wrapper">
+    <div class="hero-grid">
+      <div class="hero-left">
+        <div class="hero-tag">⚡ ETHICAL HACKER &amp; BUG BOUNTY HUNTER</div>
+        <h1 class="hero-name">
+          <span class="glitch" data-text="SRI07">SRI07</span>
+        </h1>
+        <div class="hero-subtitle">
+          <span>root@kali</span>:~# whoami &gt; <span>ethical_hacker</span>
+        </div>
+        <p class="hero-bio">
+          Cybersecurity enthusiast specializing in offensive security, penetration testing, and bug bounty hunting. 
+          Passionate about finding vulnerabilities before the bad guys do.
+          CTF player | SOC Analyst | Digital Forensics
+        </p>
+        <div class="hero-btns">
+          <a href="#projects" class="btn btn-primary">⚡ View Projects</a>
+          <a href="https://tryhackme.com/p/Sri07" target="_blank" class="btn btn-outline">🔴 TryHackMe</a>
+        </div>
+      </div>
+
+      <!-- ─── PROFILE CARD ─── -->
+      <div class="profile-card">
+  <div class="profile-pic-wrap">
+    <div class="profile-pic-ring"></div>
+    <div class="profile-pic-ring2"></div>
+
+    <div class="profile-pic" id="profilePicContainer">
+      <img id="profileImage" src="" alt="Upload Image" style="display:none; width:100%; height:100%; object-fit:cover; border-radius:50%;" />
+
+      <svg id="defaultIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+
+      <span class="profile-pic-hint">Upload<br>Photo</span>
+
+      <input type="file" id="profileUpload" accept="image/*" hidden>
+    </div>
+  </div>
+</div>
+
+        <div class="profile-name">SRI07</div>
+        <div class="profile-handle">@ethical_hacker</div>
+
+        <a href="https://tryhackme.com/p/Sri07" target="_blank" class="thm-badge">
+          <div class="thm-logo">🔴</div>
+          <div class="thm-info">
+            <span class="thm-label">TRYHACKME PROFILE</span>
+            <span class="thm-user">Sri07</span>
+          </div>
+        </a>
+
+        <div class="profile-stats">
+          <div class="stat-box">
+            <span class="stat-val" id="roomsCount">—</span>
+            <span class="stat-lbl">ROOMS</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-val" id="rankVal">—</span>
+            <span class="stat-lbl">RANK</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-val">🔴</span>
+            <span class="stat-lbl">ACTIVE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── ABOUT ─────────────────────────────────────────── -->
+<section id="about">
+  <div class="wrapper">
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <h2 class="section-title">ABOUT</h2>
+      <div class="section-line"></div>
+    </div>
+    <div class="terminal-box">
+      <div class="terminal-bar">
+        <div class="t-dot red"></div>
+        <div class="t-dot yellow"></div>
+        <div class="t-dot green"></div>
+        <span class="t-title">bash — whoami —80x24</span>
+      </div>
+      <div class="terminal-body">
+        <div><span class="t-prompt">root@kali</span>:<span class="t-cyan">~</span>$ <span class="t-cmd">cat about.txt</span></div>
+        <span class="t-output">┌─────────────────────────────────────────────┐</span>
+        <span class="t-output">│  <span class="t-key">Name    :</span> <span class="t-val">Sri07</span>                               │</span>
+        <span class="t-output">│  <span class="t-key">Role    :</span> <span class="t-val">Ethical Hacker · Bug Bounty Hunter</span>   │</span>
+        <span class="t-output">│  <span class="t-key">Focus   :</span> <span class="t-val">Web Security · Network Pentesting</span>    │</span>
+        <span class="t-output">│  <span class="t-key">Platform:</span> <span class="t-val">TryHackMe · HackTheBox · CTF Events</span>  │</span>
+        <span class="t-output">└─────────────────────────────────────────────┘</span>
+        <br>
+        <div><span class="t-prompt">root@kali</span>:<span class="t-cyan">~</span>$ <span class="t-cmd">cat mission.txt</span></div>
+        <span class="t-output">&gt; Passionate about offensive security and finding</span>
+        <span class="t-output">&gt; real-world vulnerabilities through ethical means.</span>
+        <span class="t-output">&gt; Active CTF competitor · Freelance Bug Bounty Hunter</span>
+        <span class="t-output">&gt; on HackerOne &amp; Bugcrowd · Junior SOC Analyst.</span>
+        <br>
+        <div><span class="t-prompt">root@kali</span>:<span class="t-cyan">~</span>$ <span class="t-cmd">./status.sh</span></div>
+        <span class="t-output">[<span style="color:var(--green)">✔</span>] Available for bug bounty collaborations</span>
+        <span class="t-output">[<span style="color:var(--green)">✔</span>] Open to freelance security assessments</span>
+        <span class="t-output">[<span style="color:var(--cyan)">⚡</span>] Currently hunting on HackerOne &amp; Bugcrowd</span>
+        <span class="t-output t-prompt" id="typingLine">█</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── SKILLS ─────────────────────────────────────────── -->
+<section id="skills">
+  <div class="wrapper">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <h2 class="section-title">SKILLS</h2>
+      <div class="section-line"></div>
+    </div>
+    <div class="skills-grid">
+
+      <div class="skill-card">
+        <span class="skill-icon">🐧</span>
+        <div class="skill-cat">SYSTEM</div>
+        <div class="skill-name">Linux Commands</div>
+        <div class="skill-tags">
+          <span class="tag">bash</span>
+          <span class="tag">grep/awk/sed</span>
+          <span class="tag">netstat</span>
+          <span class="tag">chmod</span>
+          <span class="tag">cron</span>
+          <span class="tag">systemctl</span>
+          <span class="tag">tcpdump</span>
+          <span class="tag">nmap</span>
+        </div>
+        <div class="skill-bar-wrap">
+          <div class="skill-bar-label"><span>PROFICIENCY</span><span>85%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:85%"></div></div>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">🌐</span>
+        <div class="skill-cat">INFRASTRUCTURE</div>
+        <div class="skill-name">Networking</div>
+        <div class="skill-tags">
+          <span class="tag">TCP/IP</span>
+          <span class="tag">IPv4/IPv6</span>
+          <span class="tag">DNS</span>
+          <span class="tag">Wireshark</span>
+          <span class="tag">Firewall</span>
+          <span class="tag">VPN</span>
+          <span class="tag">OSI Model</span>
+          <span class="tag">CCNA</span>
+        </div>
+        <div class="skill-bar-wrap">
+          <div class="skill-bar-label"><span>PROFICIENCY</span><span>80%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:80%"></div></div>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">⚙️</span>
+        <div class="skill-cat">LANGUAGES</div>
+        <div class="skill-name">Programming</div>
+        <div class="skill-tags">
+          <span class="tag">Python</span>
+          <span class="tag">C</span>
+          <span class="tag">C++</span>
+          <span class="tag">Java</span>
+        </div>
+        <div class="skill-bar-wrap">
+          <div class="skill-bar-label"><span>Python</span><span>80%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:80%"></div></div>
+          <div class="skill-bar-label"><span>C / C++</span><span>70%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:70%"></div></div>
+          <div class="skill-bar-label"><span>Java</span><span>65%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:65%"></div></div>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">🔍</span>
+        <div class="skill-cat">SECURITY TOOLS</div>
+        <div class="skill-name">Offensive &amp; Defensive</div>
+        <div class="skill-tags">
+          <span class="tag">Nmap</span>
+          <span class="tag">Burp Suite</span>
+          <span class="tag">Metasploit</span>
+          <span class="tag">Wireshark</span>
+          <span class="tag">Nikto</span>
+          <span class="tag">John</span>
+          <span class="tag">Hashcat</span>
+          <span class="tag">OSINT</span>
+        </div>
+        <div class="skill-bar-wrap">
+          <div class="skill-bar-label"><span>PROFICIENCY</span><span>78%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:78%"></div></div>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">🕵️</span>
+        <div class="skill-cat">FORENSICS</div>
+        <div class="skill-name">Digital Forensics</div>
+        <div class="skill-tags">
+          <span class="tag">Log Analysis</span>
+          <span class="tag">Incident Response</span>
+          <span class="tag">Memory Analysis</span>
+          <span class="tag">File Carving</span>
+          <span class="tag">Autopsy</span>
+        </div>
+        <div class="skill-bar-wrap">
+          <div class="skill-bar-label"><span>PROFICIENCY</span><span>72%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:72%"></div></div>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">🌍</span>
+        <div class="skill-cat">VULNERABILITY RESEARCH</div>
+        <div class="skill-name">Bug Bounty</div>
+        <div class="skill-tags">
+          <span class="tag">XSS</span>
+          <span class="tag">SQLi</span>
+          <span class="tag">IDOR</span>
+          <span class="tag">SSRF</span>
+          <span class="tag">RCE</span>
+          <span class="tag">OWASP Top 10</span>
+          <span class="tag">Recon</span>
+        </div>
+        <div class="skill-bar-wrap">
+          <div class="skill-bar-label"><span>PROFICIENCY</span><span>75%</span></div>
+          <div class="skill-bar"><div class="skill-bar-fill" style="width:75%"></div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ─── PROJECTS ─────────────────────────────────────────── -->
+<section id="projects">
+  <div class="wrapper">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <h2 class="section-title">CTF PROJECTS</h2>
+      <div class="section-line"></div>
+    </div>
+    <p style="font-family:var(--font-mono);font-size:0.78rem;color:rgba(0,255,65,0.4);margin-bottom:30px;letter-spacing:2px;">
+      ⚡ TAP / CLICK ANY PROJECT CARD TO TRIGGER THE EXPLOIT
+    </p>
+    <div class="projects-grid" id="projectsGrid">
+
+      <div class="project-card" onclick="boomCard(this)">
+        <div class="corner-accent tl"></div>
+        <div class="corner-accent br"></div>
+        <div class="project-type">🔴 CTF · WEB EXPLOITATION</div>
+        <div class="project-name">SQL INJECTION MASTER</div>
+        <div class="project-desc">Exploited a vulnerable login portal using blind SQLi techniques to extract admin credentials and capture the hidden flag. Automated the attack using custom Python scripts.</div>
+        <div class="project-tech">
+          <span class="tag">Python</span>
+          <span class="tag">SQLMap</span>
+          <span class="tag">Burp Suite</span>
+          <span class="tag">MySQL</span>
+        </div>
+        <div class="project-footer">
+          <span class="project-diff diff-hard">● HARD</span>
+          <span class="ctf-badge">[ SOLVED ]</span>
+        </div>
+        <div class="boom-overlay">
+          <canvas class="boom-particles"></canvas>
+          <div class="boom-text">💥 BOOM!</div>
+        </div>
+      </div>
+
+      <div class="project-card" onclick="boomCard(this)">
+        <div class="corner-accent tl"></div>
+        <div class="corner-accent br"></div>
+        <div class="project-type">🔵 CTF · NETWORK FORENSICS</div>
+        <div class="project-name">PACKET SNATCHER</div>
+        <div class="project-desc">Analyzed a suspicious PCAP file to uncover hidden credentials and reconstruct a TCP session that revealed the attacker's C2 communication and flag embedded in HTTP headers.</div>
+        <div class="project-tech">
+          <span class="tag">Wireshark</span>
+          <span class="tag">Python</span>
+          <span class="tag">tcpdump</span>
+          <span class="tag">TCP/IP</span>
+        </div>
+        <div class="project-footer">
+          <span class="project-diff diff-med">● MEDIUM</span>
+          <span class="ctf-badge">[ SOLVED ]</span>
+        </div>
+        <div class="boom-overlay">
+          <canvas class="boom-particles"></canvas>
+          <div class="boom-text">💥 BOOM!</div>
+        </div>
+      </div>
+
+      <div class="project-card" onclick="boomCard(this)">
+        <div class="corner-accent tl"></div>
+        <div class="corner-accent br"></div>
+        <div class="project-type">🟡 CTF · CRYPTOGRAPHY</div>
+        <div class="project-name">CIPHER BREAKER</div>
+        <div class="project-desc">Cracked a custom XOR cipher protecting a flag hidden inside a binary. Performed frequency analysis and reverse-engineered the key using Python and mathematical pattern recognition.</div>
+        <div class="project-tech">
+          <span class="tag">Python</span>
+          <span class="tag">CyberChef</span>
+          <span class="tag">XOR</span>
+          <span class="tag">Crypto</span>
+        </div>
+        <div class="project-footer">
+          <span class="project-diff diff-med">● MEDIUM</span>
+          <span class="ctf-badge">[ SOLVED ]</span>
+        </div>
+        <div class="boom-overlay">
+          <canvas class="boom-particles"></canvas>
+          <div class="boom-text">💥 BOOM!</div>
+        </div>
+      </div>
+
+      <div class="project-card" onclick="boomCard(this)">
+        <div class="corner-accent tl"></div>
+        <div class="corner-accent br"></div>
+        <div class="project-type">🟠 CTF · PRIVILEGE ESCALATION</div>
+        <div class="project-name">ROOT OR NOTHING</div>
+        <div class="project-desc">Exploited a misconfigured SUID binary on a Linux machine to escalate from www-data to root. Discovered via LinPEAS enumeration, exploited using C code to spawn a root shell.</div>
+        <div class="project-tech">
+          <span class="tag">Linux</span>
+          <span class="tag">C</span>
+          <span class="tag">SUID</span>
+          <span class="tag">LinPEAS</span>
+        </div>
+        <div class="project-footer">
+          <span class="project-diff diff-hard">● HARD</span>
+          <span class="ctf-badge">[ SOLVED ]</span>
+        </div>
+        <div class="boom-overlay">
+          <canvas class="boom-particles"></canvas>
+          <div class="boom-text">💥 BOOM!</div>
+        </div>
+      </div>
+
+      <div class="project-card" onclick="boomCard(this)">
+        <div class="corner-accent tl"></div>
+        <div class="corner-accent br"></div>
+        <div class="project-type">🟢 CTF · STEGANOGRAPHY</div>
+        <div class="project-name">HIDDEN IN PIXELS</div>
+        <div class="project-desc">Discovered a flag hidden inside an image using LSB steganography. Used Python Pillow library and manual bit manipulation to extract the secret message from the PNG's blue channel.</div>
+        <div class="project-tech">
+          <span class="tag">Python</span>
+          <span class="tag">Steghide</span>
+          <span class="tag">Pillow</span>
+          <span class="tag">LSB</span>
+        </div>
+        <div class="project-footer">
+          <span class="project-diff diff-easy">● EASY</span>
+          <span class="ctf-badge">[ SOLVED ]</span>
+        </div>
+        <div class="boom-overlay">
+          <canvas class="boom-particles"></canvas>
+          <div class="boom-text">💥 BOOM!</div>
+        </div>
+      </div>
+
+      <div class="project-card" onclick="boomCard(this)">
+        <div class="corner-accent tl"></div>
+        <div class="corner-accent br"></div>
+        <div class="project-type">⚡ BUG BOUNTY · WEB SECURITY</div>
+        <div class="project-name">XSS STRIKE</div>
+        <div class="project-desc">Discovered a stored XSS vulnerability in a public bug bounty program's comment section. Crafted a payload that stole session cookies, reported responsibly and received acknowledgment.</div>
+        <div class="project-tech">
+          <span class="tag">JavaScript</span>
+          <span class="tag">Burp Suite</span>
+          <span class="tag">XSS</span>
+          <span class="tag">OWASP</span>
+        </div>
+        <div class="project-footer">
+          <span class="project-diff diff-med">● MEDIUM</span>
+          <span class="ctf-badge">[ REPORTED ]</span>
+        </div>
+        <div class="boom-overlay">
+          <canvas class="boom-particles"></canvas>
+          <div class="boom-text">💥 BOOM!</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ─── CERTIFICATIONS ─────────────────────────────────── -->
+<section id="certs">
+  <div class="wrapper">
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <h2 class="section-title">CERTIFICATIONS</h2>
+      <div class="section-line"></div>
+    </div>
+    <div class="cert-grid">
+      <div class="cert-card">
+        <span class="cert-icon">🌐</span>
+        <div>
+          <div class="cert-name">CCNA</div>
+          <div class="cert-issuer">CISCO NETWORKING ACADEMY</div>
+          <div class="cert-status">✔ CERTIFIED</div>
+        </div>
+      </div>
+      <div class="cert-card">
+        <span class="cert-icon">🐧</span>
+        <div>
+          <div class="cert-name">LINUX FUNDAMENTALS</div>
+          <div class="cert-issuer">LINUX FOUNDATION</div>
+          <div class="cert-status">✔ CERTIFIED</div>
+        </div>
+      </div>
+      <div class="cert-card">
+        <span class="cert-icon">🛡️</span>
+        <div>
+          <div class="cert-name">CYBERSECURITY</div>
+          <div class="cert-issuer">CERTIFIED COURSE</div>
+          <div class="cert-status">✔ CERTIFIED</div>
+        </div>
+      </div>
+      <div class="cert-card">
+        <span class="cert-icon">🔴</span>
+        <div>
+          <div class="cert-name">TRYHACKME</div>
+          <div class="cert-issuer">TRYHACKME.COM</div>
+          <div class="cert-status">⚡ ACTIVE LEARNER</div>
+        </div>
+      </div>
+      <div class="cert-card">
+        <span class="cert-icon">🔍</span>
+        <div>
+          <div class="cert-name">DIGITAL FORENSICS</div>
+          <div class="cert-issuer">CYBER FORENSICS</div>
+          <div class="cert-status">✔ ACADEMIC</div>
+        </div>
+      </div>
+      <div class="cert-card">
+        <span class="cert-icon">⚡</span>
+        <div>
+          <div class="cert-name">SOC ANALYST L1</div>
+          <div class="cert-issuer">SOC / INCIDENT RESPONSE</div>
+          <div class="cert-status">⚡ IN PROGRESS</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── CONTACT ─────────────────────────────────────────── -->
+<section id="contact">
+  <div class="wrapper">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <h2 class="section-title">CONTACT</h2>
+      <div class="section-line"></div>
+    </div>
+    <div class="contact-wrap">
+      <div class="contact-text">
+        <h3>LET'S COLLABORATE</h3>
+        <p>Available for freelance bug bounty collaborations, CTF team-ups, security audits, and junior SOC analyst opportunities. All communications are end-to-end encrypted. 🔒</p>
+        <div class="contact-links">
+          <a href="https://tryhackme.com/p/Sri07" target="_blank" class="contact-link">
+            <span class="contact-link-icon">🔴</span> tryhackme.com/p/Sri07
+          </a>
+          <a href="#" class="contact-link">
+            <span class="contact-link-icon">📧</span> [sribharathofficial@gmail.com]
+          </a>
+          <a href="#" class="contact-link">
+            <span class="contact-link-icon">🐙</span> https://github.com/Sriroid-bharath
+          </a>
+          <a href="#" class="contact-link">
+            <span class="contact-link-icon">💼</span> linkedin sri bharath.com/in/Sri07
+          </a>
+        </div>
+      </div>
+      <div class="contact-form">
+        <div class="form-group">
+          <label class="form-label">NAME</label>
+          <input type="text" class="form-input" placeholder="enter your name...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">EMAIL</label>
+          <input type="email" class="form-input" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">MESSAGE</label>
+          <textarea class="form-input" rows="4" placeholder="describe your target... (ethically)"></textarea>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="handleSend(this)">⚡ SEND MESSAGE</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FOOTER ─────────────────────────────────────────── -->
+<footer>
+  <div class="wrapper">
+    <p>© 2024 SRI07 · Built with <span>❤</span> and <span>⚡</span> · All vulnerabilities reported ethically · <span>root@kali:~#</span> █</p>
+  </div>
+</footer>
+
+<script>
+/* ─── MATRIX RAIN ──────────────────────────────────────── */
+(function() {
+  const canvas = document.getElementById('matrix-bg');
+  const ctx = canvas.getContext('2d');
+  const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ01バビブベボ0123456789ABCDEF<>{}[]|/\\?';
+  let drops = [];
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    drops = Array.from({length: Math.floor(canvas.width / 14)}, () => Math.random() * -100);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  function draw() {
+    ctx.fillStyle = 'rgba(2,12,6,0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#00ff41';
+    ctx.font = '13px Share Tech Mono';
+    drops.forEach((y, i) => {
+      const ch = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillStyle = i % 5 === 0 ? '#00e5ff' : '#00ff41';
+      ctx.globalAlpha = Math.random() * 0.5 + 0.5;
+      ctx.fillText(ch, i * 14, y * 14);
+      if (y * 14 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i] += 0.5;
+    });
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ─── PROFILE IMAGE UPLOAD ─────────────────────────────── */
+document.getElementById('profileUpload').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const container = document.getElementById('profilePicContainer');
+    container.innerHTML = `<img src="${ev.target.result}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" alt="profile">`;
+  };
+  reader.readAsDataURL(file);
+});
+
+/* ─── TYPING CURSOR ────────────────────────────────────── */
+const typingLine = document.getElementById('typingLine');
+let show = true;
+setInterval(() => { typingLine.textContent = show ? '█' : ''; show = !show; }, 500);
+
+/* ─── BOOM EFFECT ──────────────────────────────────────── */
+function boomCard(card) {
+  if (card.classList.contains('booming')) return;
+  card.classList.add('booming');
+
+  const overlay = card.querySelector('.boom-overlay');
+  const boomText = card.querySelector('.boom-text');
+  const particleCanvas = card.querySelector('.boom-particles');
+  const pCtx = particleCanvas.getContext('2d');
+
+  particleCanvas.width = card.offsetWidth;
+  particleCanvas.height = card.offsetHeight;
+
+  overlay.style.opacity = '1';
+  boomText.style.transition = 'transform 0.25s cubic-bezier(0.34,1.56,0.64,1), opacity 0.4s';
+  boomText.style.transform = 'scale(1) rotate(-10deg)';
+  boomText.style.opacity = '1';
+
+  // Particle explosion
+  const particles = Array.from({length: 30}, () => ({
+    x: particleCanvas.width / 2,
+    y: particleCanvas.height / 2,
+    vx: (Math.random() - 0.5) * 20,
+    vy: (Math.random() - 0.5) * 20,
+    life: 1,
+    color: ['#ffea00','#ff003c','#00ff41','#00e5ff','#ffffff'][Math.floor(Math.random()*5)],
+    size: Math.random() * 6 + 2
+  }));
+
+  let frame = 0;
+  function animParticles() {
+    pCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.life -= 0.03; p.vy += 0.3;
+      pCtx.globalAlpha = Math.max(0, p.life);
+      pCtx.fillStyle = p.color;
+      pCtx.shadowColor = p.color;
+      pCtx.shadowBlur = 8;
+      pCtx.beginPath();
+      pCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      pCtx.fill();
+    });
+    pCtx.globalAlpha = 1;
+    pCtx.shadowBlur = 0;
+    if (++frame < 60) requestAnimationFrame(animParticles);
+    else pCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+  }
+  animParticles();
+
+  // Fade out
+  setTimeout(() => {
+    boomText.style.transform = 'scale(1.3) rotate(5deg)';
+    boomText.style.opacity = '0';
+    overlay.style.transition = 'opacity 0.3s';
+    overlay.style.opacity = '0';
+    setTimeout(() => {
+      boomText.style.transition = 'none';
+      boomText.style.transform = 'scale(0) rotate(-10deg)';
+      card.classList.remove('booming');
+    }, 350);
+  }, 700);
+}
+
+/* ─── SEND MESSAGE ─────────────────────────────────────── */
+function handleSend(btn) {
+  const orig = btn.innerHTML;
+  btn.innerHTML = '✔ MESSAGE SENT — ENCRYPTED';
+  btn.style.background = 'var(--cyan)';
+  setTimeout(() => { btn.innerHTML = orig; btn.style.background = ''; }, 2500);
+}
+</script>
+</body>
+</html>
